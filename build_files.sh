@@ -1,9 +1,13 @@
 #!/bin/bash
-# Vercel build script — runs after pip install, before deployment
+# Vercel build script
 
-set -e   # stop on any error
+set -e
 
 echo "=== PolarConnect Vercel Build ==="
+
+# Make sure Django knows it's on Vercel
+export VERCEL=1
+export DJANGO_SETTINGS_MODULE=polarconnect.settings
 
 # 1. Install dependencies
 echo "--- Installing dependencies ---"
@@ -13,7 +17,7 @@ pip install -r requirements.txt
 echo "--- Running migrations ---"
 python manage.py migrate --noinput
 
-# 3. Load fixture data (skips silently if already loaded)
+# 3. Load fixture data
 echo "--- Loading fixtures ---"
 python manage.py loaddata fixtures/sample_data.json || true
 
