@@ -67,7 +67,7 @@ logs/
 htmlcov/
 .pytest_cache/
 
-# ── Vercel ───────────────────────────────────────────────────────────
+# ── Vercel ───────────────────────────────────────────────
 .vercel/
 .env.local
 .env.production

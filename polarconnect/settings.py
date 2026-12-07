@@ -17,7 +17,7 @@ SECRET_KEY = os.environ.get(
     'django-insecure-polarconnect-secret-key-change-in-production-2024'
 )
 
-DEBUG = not ON_VERCEL   # False on Vercel, True locally
+DEBUG = os.environ.get('DEBUG', 'False' if ON_VERCEL else 'True').lower() in ('true', '1', 'yes')
 
 if ON_VERCEL:
     ALLOWED_HOSTS = [
@@ -26,13 +26,14 @@ if ON_VERCEL:
         'localhost',
         '127.0.0.1',
     ]
-    _extra = os.environ.get('ALLOWED_HOST', '')
-    if _extra:
-        ALLOWED_HOSTS.append(_extra)
+    for _env_host_key in ('ALLOWED_HOST', 'VERCEL_URL', 'VERCEL_BRANCH_URL'):
+        _extra = os.environ.get(_env_host_key, '').strip()
+        if _extra and _extra not in ALLOWED_HOSTS:
+            ALLOWED_HOSTS.append(_extra)
 else:
     ALLOWED_HOSTS = ['*']
 
-# ── Applications ─────────────────────────────────────────────────────────────
+# ── Application definition ───────────────────────────────────────────────────
 INSTALLED_APPS = [
     'django.contrib.admin',
     'django.contrib.auth',
@@ -40,8 +41,10 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    # Third-party
     'crispy_forms',
     'crispy_bootstrap5',
+    # Local apps
     'accounts',
     'dashboard',
     'repository',
@@ -60,7 +63,6 @@ MIDDLEWARE = [
 ]
 
 if ON_VERCEL:
-    # WhiteNoise must come right after SecurityMiddleware
     MIDDLEWARE.append('whitenoise.middleware.WhiteNoiseMiddleware')
 
 MIDDLEWARE += [
@@ -106,7 +108,6 @@ if ON_VERCEL:
             )
         }
     else:
-        # Fallback to SQLite if DATABASE_URL not set yet
         DATABASES = {
             'default': {
                 'ENGINE': 'django.db.backends.sqlite3',
@@ -131,51 +132,65 @@ AUTH_PASSWORD_VALIDATORS = [
 ]
 
 LANGUAGE_CODE = 'en-us'
-TIME_ZONE     = 'Asia/Kolkata'
-USE_I18N      = True
-USE_TZ        = True
+TIME_ZONE = 'Asia/Kolkata'
+USE_I18N = True
+USE_TZ = True
 
 # ── Static files ──────────────────────────────────────────────────────────────
-STATIC_URL       = '/static/'
+STATIC_URL = '/static/'
 STATICFILES_DIRS = [BASE_DIR / 'static']
-STATIC_ROOT      = BASE_DIR / 'staticfiles'
+STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 if ON_VERCEL:
-    STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
+    STORAGES = {
+        'default': {
+            'BACKEND': 'django.core.files.storage.FileSystemStorage',
+        },
+        'staticfiles': {
+            'BACKEND': 'whitenoise.storage.CompressedStaticFilesStorage',
+        },
+    }
 
 # ── Media files ───────────────────────────────────────────────────────────────
-MEDIA_URL  = '/media/'
+MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
-# ── Other ─────────────────────────────────────────────────────────────────────
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
+# ── Crispy Forms ──────────────────────────────────────────────────────────────
 CRISPY_ALLOWED_TEMPLATE_PACKS = 'bootstrap5'
-CRISPY_TEMPLATE_PACK          = 'bootstrap5'
+CRISPY_TEMPLATE_PACK = 'bootstrap5'
 
-LOGIN_URL           = '/accounts/login/'
-LOGIN_REDIRECT_URL  = '/dashboard/'
+# ── Auth redirects ────────────────────────────────────────────────────────────
+LOGIN_URL = '/accounts/login/'
+LOGIN_REDIRECT_URL = '/dashboard/'
 LOGOUT_REDIRECT_URL = '/'
 
+# ── Email ─────────────────────────────────────────────────────────────────────
 EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
 
-DATA_UPLOAD_MAX_MEMORY_SIZE = 52428800
-FILE_UPLOAD_MAX_MEMORY_SIZE = 52428800
+# ── File upload limits ────────────────────────────────────────────────────────
+DATA_UPLOAD_MAX_MEMORY_SIZE = 52428800   # 50 MB
+FILE_UPLOAD_MAX_MEMORY_SIZE = 52428800   # 50 MB
 
-# ── Security headers (production only) ───────────────────────────────────────
+# ── Security headers (production on Vercel) ───────────────────────────────────
 if ON_VERCEL:
-    SECURE_BROWSER_XSS_FILTER      = True
-    SECURE_CONTENT_TYPE_NOSNIFF    = True
-    X_FRAME_OPTIONS                = 'DENY'
-    SECURE_SSL_REDIRECT            = True
-    SESSION_COOKIE_SECURE          = True
-    CSRF_COOKIE_SECURE             = True
-    SECURE_HSTS_SECONDS            = 60
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    SECURE_BROWSER_XSS_FILTER = True
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    X_FRAME_OPTIONS = 'DENY'
+    SECURE_SSL_REDIRECT = True
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_HSTS_SECONDS = 60
     SECURE_HSTS_INCLUDE_SUBDOMAINS = True
     CSRF_TRUSTED_ORIGINS = [
         'https://*.vercel.app',
         'https://*.now.sh',
     ]
-    _origin = os.environ.get('ALLOWED_HOST', '')
-    if _origin:
-        CSRF_TRUSTED_ORIGINS.append(f'https://{_origin}')
+    for _env_host_key in ('ALLOWED_HOST', 'VERCEL_URL', 'VERCEL_BRANCH_URL'):
+        _origin = os.environ.get(_env_host_key, '').strip()
+        if _origin:
+            _url = f'https://{_origin}'
+            if _url not in CSRF_TRUSTED_ORIGINS:
+                CSRF_TRUSTED_ORIGINS.append(_url)
